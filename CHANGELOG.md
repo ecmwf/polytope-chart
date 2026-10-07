@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Feature-extraction worker pools (a `polytope:` block in `config`) with `resources.limits.memory` get `polytope.limits.memory_budget_bytes = floor(limit x feMemoryBudgetFraction)` (new value, default 0.5) in their worker config unless it is set there; the budget is part of the pod config checksum. Other pools render unchanged.
+
 ## 2.1.20
 
 - Add per-pool `nodeSelector`, `tolerations`, `affinity`, `topologySpreadConstraints`, `priorityClassName` and `dnsConfig` passthroughs to worker pools so workers can be placed on tainted or dedicated nodes, spread across nodes, given a scheduling priority, and resolve site-local short host names. All are optional; pools that do not set them render unchanged.
