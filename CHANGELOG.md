@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add per-pool `nodeSelector`, `tolerations` and `affinity` passthroughs to worker pools so workers can be placed on tainted or dedicated nodes.
+
 ## 2.1.19
 
 - Add `schedule.tokenSecretName` so the schedule repository can be cloned over HTTPS with a GitHub personal access token (secret key `token`) instead of an SSH key. Exactly one of `schedule.sshSecretName`, `schedule.tokenSecretName` or `schedule.content` must be set; existing SSH configurations render unchanged.
