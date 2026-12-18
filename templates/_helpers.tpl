@@ -291,20 +291,59 @@ Usage: include "polytope-server.memoryBytes" (dict "name" "workerPools.fe.resour
 {{- end -}}
 
 {{/*
-Feature-extraction worker memory budget in bytes: floor(limit bytes x
-feMemoryBudgetFraction). Empty when the pool has no memory limit.
+Fail unless .value is nil or a number in (0, 1]. --set passes non-integers as
+strings, so numeric strings are accepted.
+Usage: include "polytope-server.validateFraction" (dict "name" "feMemoryBudgetFraction" "value" .Values.feMemoryBudgetFraction)
+*/}}
+{{- define "polytope-server.validateFraction" -}}
+{{- if not (kindIs "invalid" .value) -}}
+{{- $s := toString .value | trim -}}
+{{- if or (not (regexMatch "^([0-9]+(\\.[0-9]*)?|\\.[0-9]+)$" $s)) (le (float64 $s) 0.0) (gt (float64 $s) 1.0) -}}
+  {{- fail (printf "%s must be in (0, 1], got %v" .name .value) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Validate the global feMemoryBudgetFraction and every pool override, whether or
+not any pool currently uses them.
+*/}}
+{{- define "polytope-server.validateFeMemoryBudgetFractions" -}}
+{{- include "polytope-server.validateFraction" (dict "name" "feMemoryBudgetFraction" "value" .Values.feMemoryBudgetFraction) -}}
+{{- range $name, $pool := .Values.workerPools -}}
+{{- if and (kindIs "map" $pool) (hasKey $pool "feMemoryBudgetFraction") -}}
+{{- include "polytope-server.validateFraction" (dict "name" (printf "workerPools.%s.feMemoryBudgetFraction" $name) "value" (get $pool "feMemoryBudgetFraction")) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Feature-extraction memory budget in bytes that the chart injects into a pool's
+worker config as polytope.limits.memory_budget_bytes: floor(limit bytes x
+fraction), where fraction is the pool's feMemoryBudgetFraction, else the global
+one, else 0.5. Empty when nothing is injected: the config has no polytope: map,
+already sets memory_budget_bytes, or the pool has no memory limit.
+Usage: include "polytope-server.feMemoryBudgetBytes" (dict "root" $ "name" $name "pool" $pool)
 */}}
 {{- define "polytope-server.feMemoryBudgetBytes" -}}
 {{- $pool := .pool -}}
+{{- $config := get $pool "config" | default dict -}}
+{{- $polytope := get $config "polytope" -}}
+{{- if kindIs "map" $polytope -}}
+{{- $configLimits := get $polytope "limits" | default dict -}}
 {{- $resources := get $pool "resources" | default dict -}}
 {{- $resourceLimits := get $resources "limits" | default dict -}}
 {{- $limit := get $resourceLimits "memory" | default "" -}}
-{{- if $limit -}}
+{{- if and $limit (not (hasKey $configLimits "memory_budget_bytes")) -}}
 {{- $bytes := include "polytope-server.memoryBytes" (dict "name" (printf "workerPools.%s.resources.limits.memory" .name) "quantity" $limit) -}}
-{{- $fraction := .fraction | default 0.5 | float64 -}}
-{{- if or (le $fraction 0.0) (gt $fraction 1.0) -}}
-  {{- fail (printf "feMemoryBudgetFraction must be in (0, 1], got %v" .fraction) -}}
+{{- $fraction := index $pool "feMemoryBudgetFraction" -}}
+{{- if kindIs "invalid" $fraction -}}
+{{- $fraction = .root.Values.feMemoryBudgetFraction -}}
 {{- end -}}
-{{- mulf (int64 $bytes) $fraction | floor | int64 -}}
+{{- if kindIs "invalid" $fraction -}}
+{{- $fraction = 0.5 -}}
+{{- end -}}
+{{- mulf (int64 $bytes) (float64 $fraction) | floor | int64 -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
