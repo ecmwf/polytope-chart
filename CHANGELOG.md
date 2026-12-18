@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 2.1.21
 
 - Feature-extraction worker pools (a `polytope:` block in `config`) with `resources.limits.memory` get `polytope.limits.memory_budget_bytes = floor(limit x feMemoryBudgetFraction)` (new value, default 0.5) in their worker config unless it is set there; the budget is part of the pod config checksum. Other pools render unchanged.
+- Pass `frontend.result_encoding` (e.g. `enabled`, `min_polytope_client_version`) through to the frontend config.
 
 ## 2.1.20
 
