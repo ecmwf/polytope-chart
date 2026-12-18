@@ -268,3 +268,82 @@ sizeLimit: {{ get $emptyDir "sizeLimit" | default "10Gi" | quote }}
 enabled: false
 {{- end -}}
 {{- end -}}
+
+{{/*
+Convert a Kubernetes memory quantity (e.g. 2Gi, 1536Mi, 2G, 500M, 1073741824)
+to an integer number of bytes. Binary (Ki, Mi, Gi, Ti) and decimal (k, K, M,
+G, T) suffixes are accepted; anything else fails the render.
+Usage: include "polytope-server.memoryBytes" (dict "name" "workerPools.fe.resources.limits.memory" "quantity" "2Gi")
+*/}}
+{{- define "polytope-server.memoryBytes" -}}
+{{- $q := toString .quantity | trim -}}
+{{- $m := regexFindAll "^([0-9]+(?:\\.[0-9]+)?)([A-Za-z]*)$" $q 1 -}}
+{{- if not $m -}}
+  {{- fail (printf "%s: cannot parse memory quantity %q" .name $q) -}}
+{{- end -}}
+{{- $number := regexReplaceAll "[A-Za-z]+$" $q "" -}}
+{{- $suffix := trimPrefix $number $q -}}
+{{- $units := dict "" 1 "k" 1000 "K" 1000 "M" 1000000 "G" 1000000000 "T" 1000000000000 "Ki" 1024 "Mi" 1048576 "Gi" 1073741824 "Ti" 1099511627776 -}}
+{{- if not (hasKey $units $suffix) -}}
+  {{- fail (printf "%s: unsupported memory unit %q in %q" .name $suffix $q) -}}
+{{- end -}}
+{{- mulf (float64 $number) (get $units $suffix) | floor | int64 -}}
+{{- end -}}
+
+{{/*
+Fail unless .value is nil or a number in (0, 1]. --set passes non-integers as
+strings, so numeric strings are accepted.
+Usage: include "polytope-server.validateFraction" (dict "name" "feMemoryBudgetFraction" "value" .Values.feMemoryBudgetFraction)
+*/}}
+{{- define "polytope-server.validateFraction" -}}
+{{- if not (kindIs "invalid" .value) -}}
+{{- $s := toString .value | trim -}}
+{{- if or (not (regexMatch "^([0-9]+(\\.[0-9]*)?|\\.[0-9]+)$" $s)) (le (float64 $s) 0.0) (gt (float64 $s) 1.0) -}}
+  {{- fail (printf "%s must be in (0, 1], got %v" .name .value) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Validate the global feMemoryBudgetFraction and every pool override, whether or
+not any pool currently uses them.
+*/}}
+{{- define "polytope-server.validateFeMemoryBudgetFractions" -}}
+{{- include "polytope-server.validateFraction" (dict "name" "feMemoryBudgetFraction" "value" .Values.feMemoryBudgetFraction) -}}
+{{- range $name, $pool := .Values.workerPools -}}
+{{- if and (kindIs "map" $pool) (hasKey $pool "feMemoryBudgetFraction") -}}
+{{- include "polytope-server.validateFraction" (dict "name" (printf "workerPools.%s.feMemoryBudgetFraction" $name) "value" (get $pool "feMemoryBudgetFraction")) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Feature-extraction memory budget in bytes that the chart injects into a pool's
+worker config as polytope.limits.memory_budget_bytes: floor(limit bytes x
+fraction), where fraction is the pool's feMemoryBudgetFraction, else the global
+one, else 0.5. Empty when nothing is injected: the config has no polytope: map,
+already sets memory_budget_bytes, or the pool has no memory limit.
+Usage: include "polytope-server.feMemoryBudgetBytes" (dict "root" $ "name" $name "pool" $pool)
+*/}}
+{{- define "polytope-server.feMemoryBudgetBytes" -}}
+{{- $pool := .pool -}}
+{{- $config := get $pool "config" | default dict -}}
+{{- $polytope := get $config "polytope" -}}
+{{- if kindIs "map" $polytope -}}
+{{- $configLimits := get $polytope "limits" | default dict -}}
+{{- $resources := get $pool "resources" | default dict -}}
+{{- $resourceLimits := get $resources "limits" | default dict -}}
+{{- $limit := get $resourceLimits "memory" | default "" -}}
+{{- if and $limit (not (hasKey $configLimits "memory_budget_bytes")) -}}
+{{- $bytes := include "polytope-server.memoryBytes" (dict "name" (printf "workerPools.%s.resources.limits.memory" .name) "quantity" $limit) -}}
+{{- $fraction := index $pool "feMemoryBudgetFraction" -}}
+{{- if kindIs "invalid" $fraction -}}
+{{- $fraction = .root.Values.feMemoryBudgetFraction -}}
+{{- end -}}
+{{- if kindIs "invalid" $fraction -}}
+{{- $fraction = 0.5 -}}
+{{- end -}}
+{{- mulf (int64 $bytes) (float64 $fraction) | floor | int64 -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}

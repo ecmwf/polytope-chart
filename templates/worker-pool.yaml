@@ -34,7 +34,11 @@ spec:
       {{- $podAnnotations := mergeOverwrite (deepCopy ($.Values.podAnnotations | default dict)) ($pool.podAnnotations | default dict) }}
       annotations:
         {{- if or $pool.config $pool.marsConfig }}
-        checksum/worker-config: {{ toYaml (dict "config" ($pool.config | default dict) "marsConfig" ($pool.marsConfig | default dict)) | sha256sum }}
+        {{- $checksumInput := dict "config" ($pool.config | default dict) "marsConfig" ($pool.marsConfig | default dict) }}
+        {{- with include "polytope-server.feMemoryBudgetBytes" (dict "root" $ "name" $name "pool" $pool) }}
+        {{- $_ := set $checksumInput "feMemoryBudgetBytes" . }}
+        {{- end }}
+        checksum/worker-config: {{ toYaml $checksumInput | sha256sum }}
         {{- end }}
         {{- with $podAnnotations }}
         {{- toYaml . | nindent 8 }}

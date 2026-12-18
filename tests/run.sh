@@ -207,4 +207,94 @@ helm template test "$CHART_DIR" "${COMMON[@]}" -f "$FIXTURES/runtime.yaml" \
 	--set authentication.timeout_ms=2500 >"$auth_timeout_override"
 assert_contains "$auth_timeout_override" 'timeout_ms: 2500'
 
+# Feature-extraction pools get limits.memory_budget_bytes from their memory limit.
+show_configmap() {
+	helm template test "$CHART_DIR" "${COMMON[@]}" -f "$FIXTURES/fe-memory-budget.yaml" "$@" \
+		--show-only templates/worker-configmaps.yaml
+}
+fe_budget="$TMP_DIR/fe-budget.yaml"
+show_configmap >"$fe_budget"
+fe_config() {
+	awk -v name="test-worker-$1-config" '
+		/^  name: / { inside = ($2 == name) }
+		inside { print }
+	' "$fe_budget"
+}
+fe_config fe >"$TMP_DIR/fe.yaml"
+assert_contains "$TMP_DIR/fe.yaml" 'memory_budget_bytes: 1610612736'
+assert_contains "$TMP_DIR/fe.yaml" 'max_polygon_points: 3600'
+fe_config fe-mebibytes >"$TMP_DIR/fe-mebibytes.yaml"
+assert_contains "$TMP_DIR/fe-mebibytes.yaml" 'memory_budget_bytes: 805306368'
+fe_config fe-explicit >"$TMP_DIR/fe-explicit.yaml"
+assert_contains "$TMP_DIR/fe-explicit.yaml" 'memory_budget_bytes: 12345'
+fe_config fe-unlimited >"$TMP_DIR/fe-unlimited.yaml"
+assert_contains "$TMP_DIR/fe-unlimited.yaml" 'type: polytope'
+assert_not_contains "$TMP_DIR/fe-unlimited.yaml" 'memory_budget_bytes'
+fe_config mars >"$TMP_DIR/fe-mars.yaml"
+assert_contains "$TMP_DIR/fe-mars.yaml" 'delivery_type: inline'
+assert_not_contains "$TMP_DIR/fe-mars.yaml" 'memory_budget_bytes'
+
+fe_quarter="$TMP_DIR/fe-quarter.yaml"
+show_configmap --set feMemoryBudgetFraction=0.25 >"$fe_quarter"
+assert_contains "$fe_quarter" 'memory_budget_bytes: 805306368'
+
+# The injected budget rolls the pods: it is part of the worker checksum.
+fe_pool() {
+	helm template test "$CHART_DIR" "${COMMON[@]}" -f "$FIXTURES/fe-memory-budget.yaml" "$@" \
+		--show-only templates/worker-pool.yaml | grep -F 'checksum/worker-config:'
+}
+[[ "$(fe_pool)" != "$(fe_pool --set feMemoryBudgetFraction=0.25)" ]] ||
+	fail 'feMemoryBudgetFraction did not change the worker checksum'
+
+# Pools that get no injected budget keep their checksum when the fraction changes.
+fe_pool_checksum() {
+	helm template test "$CHART_DIR" "${COMMON[@]}" -f "$FIXTURES/fe-memory-budget.yaml" "${@:2}" \
+		--show-only templates/worker-pool.yaml |
+		awk -v name="test-worker-$1" '/^  name: / { inside = ($2 == name) } inside && /checksum\/worker-config:/ { print }'
+}
+for pool in fe-explicit fe-unlimited mars; do
+	[[ -n "$(fe_pool_checksum "$pool")" ]] || fail "no worker checksum for $pool"
+	[[ "$(fe_pool_checksum "$pool")" == "$(fe_pool_checksum "$pool" --set feMemoryBudgetFraction=0.25)" ]] ||
+		fail "feMemoryBudgetFraction changed the checksum of $pool, which gets no injected budget"
+done
+
+# A pool's own fraction overrides the global one.
+fe_override="$TMP_DIR/fe-override.yaml"
+show_configmap --set workerPools.fe.feMemoryBudgetFraction=0.25 >"$fe_override"
+fe_budget="$fe_override" fe_config fe >"$TMP_DIR/fe-override-fe.yaml"
+assert_contains "$TMP_DIR/fe-override-fe.yaml" 'memory_budget_bytes: 805306368'
+fe_budget="$fe_override" fe_config fe-mebibytes >"$TMP_DIR/fe-override-mebibytes.yaml"
+assert_contains "$TMP_DIR/fe-override-mebibytes.yaml" 'memory_budget_bytes: 805306368'
+[[ "$(fe_pool_checksum fe)" != "$(fe_pool_checksum fe --set workerPools.fe.feMemoryBudgetFraction=0.25)" ]] ||
+	fail 'workerPools.fe.feMemoryBudgetFraction did not change the worker checksum'
+
+expect_failure 'unsupported memory unit "Gb"' \
+	-f "$FIXTURES/fe-memory-budget.yaml" --set-string workerPools.fe.resources.limits.memory=3Gb
+expect_failure 'feMemoryBudgetFraction must be in (0, 1], got 1.5' \
+	-f "$FIXTURES/fe-memory-budget.yaml" --set feMemoryBudgetFraction=1.5
+expect_failure 'feMemoryBudgetFraction must be in (0, 1], got 0' \
+	-f "$FIXTURES/fe-memory-budget.yaml" --set feMemoryBudgetFraction=0
+expect_failure 'feMemoryBudgetFraction must be in (0, 1], got -0.1' \
+	-f "$FIXTURES/fe-memory-budget.yaml" --set feMemoryBudgetFraction=-0.1
+expect_failure 'feMemoryBudgetFraction must be in (0, 1], got half' \
+	-f "$FIXTURES/fe-memory-budget.yaml" --set feMemoryBudgetFraction=half
+expect_failure 'workerPools.fe.feMemoryBudgetFraction must be in (0, 1], got 2' \
+	-f "$FIXTURES/fe-memory-budget.yaml" --set workerPools.fe.feMemoryBudgetFraction=2
+# Fractions are validated even when no pool would use them.
+expect_failure 'feMemoryBudgetFraction must be in (0, 1], got 5' --set feMemoryBudgetFraction=5
+expect_failure 'workerPools.mars.feMemoryBudgetFraction must be in (0, 1], got 0' \
+	-f "$FIXTURES/fe-memory-budget.yaml" --set workerPools.mars.feMemoryBudgetFraction=0
+
+# frontend.result_encoding is passed through verbatim, and absent by default.
+result_encoding="$TMP_DIR/result-encoding.yaml"
+helm template test "$CHART_DIR" "${COMMON[@]}" --show-only templates/configmap.yaml \
+	--set frontend.result_encoding.enabled=false \
+	--set-string frontend.result_encoding.min_polytope_client_version=0.7.11 >"$result_encoding"
+assert_contains "$result_encoding" 'result_encoding:'
+assert_contains "$result_encoding" 'enabled: false'
+assert_contains "$result_encoding" 'min_polytope_client_version: 0.7.11'
+no_result_encoding="$TMP_DIR/no-result-encoding.yaml"
+helm template test "$CHART_DIR" "${COMMON[@]}" --show-only templates/configmap.yaml >"$no_result_encoding"
+assert_not_contains "$no_result_encoding" 'result_encoding'
+
 printf 'All polytope chart runtime tests passed.\n'

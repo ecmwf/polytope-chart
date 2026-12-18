@@ -71,6 +71,11 @@ frontend:
   # nats_connect_timeout_secs: 10 # NATS persistence connection timeout per attempt
   # nats_init_max_attempts: 6     # NATS init retry attempts (exponential backoff)
   # reconnect_buffer_secs: 5      # Grace period after client disconnect before sweep eligibility
+  # Which clients get content-encoded (compressed) results from the v1 API.
+  # Unset renders nothing and the frontend's defaults apply.
+  # result_encoding:
+  #   enabled: true                         # false turns v1 result encoding off
+  #   min_polytope_client_version: "0.7.11" # older polytope-client User-Agents get unencoded results
   resources: {}
   podAnnotations: {}
 
@@ -128,6 +133,15 @@ worker:
   pollTimeoutMs: 3000
   rustLog: info
 
+# Fraction of a feature-extraction pool's memory limit given to polytope-mars as
+# its extraction memory budget. For every pool whose config has a `polytope:`
+# block and whose resources.limits.memory is set, the chart writes
+# polytope.limits.memory_budget_bytes = floor(limit bytes x fraction) into the
+# worker config, unless the pool config sets it explicitly. The remainder covers
+# the interpreter, libraries and encoder buffers. Must be in (0, 1]; a pool can
+# override it with its own workerPools.<name>.feMemoryBudgetFraction.
+feMemoryBudgetFraction: 0.5
+
 # ── Worker pools ──────────────────────────────────────────────────────────────
 # Each key produces a Deployment (+ optional ConfigMap when config is set).
 # The chart handles mounting and CLI args internally.
@@ -158,6 +172,8 @@ worker:
 #     topologySpreadConstraints: []
 #     priorityClassName: ""
 #     dnsConfig: {}            # e.g. extra search domains
+#     feMemoryBudgetFraction: 0.5 # optional; overrides the global value for a
+#                              # pool with a `polytope:` config block
 #     config:
 #       type: remote
 #       host: svc001.alpsb.cscs.ch
