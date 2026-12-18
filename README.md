@@ -47,8 +47,25 @@ explicit `cache.hostPath` when node-local persistence is required.
 
 Feature-extraction pools (a `polytope:` block in `config`) with a
 `resources.limits.memory` get `polytope.limits.memory_budget_bytes =
-floor(limit x feMemoryBudgetFraction)` (default 0.5) in their worker config,
-unless the config sets it.
+floor(limit x fraction)` in their worker config, unless the config sets it.
+The fraction is the pool's `feMemoryBudgetFraction`, else the global
+`feMemoryBudgetFraction` (default 0.5). Both must be in (0, 1]; any other value
+fails rendering, even if no pool uses it. A change to the budget rolls the
+pool's pods.
+
+## Frontend result encoding
+
+`frontend.result_encoding` is passed through to the frontend config and decides
+which clients receive content-encoded results from the v1 API:
+
+```yaml
+frontend:
+  result_encoding:
+    enabled: true                         # false turns it off
+    min_polytope_client_version: "0.7.11"
+```
+
+Unset renders nothing, and the frontend's defaults apply.
 
 ## Schedule check
 
