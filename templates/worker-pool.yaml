@@ -147,7 +147,7 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- if or $pool.config $pool.marsConfig $cache.enabled }}
+          {{- if or $pool.config $pool.marsConfig $cache.enabled $pool.extraVolumeMounts }}
           volumeMounts:
             {{- if $pool.config }}
             - name: config
@@ -162,8 +162,11 @@ spec:
             - name: cache
               mountPath: {{ $cache.mountPath | quote }}
             {{- end }}
+            {{- with $pool.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
-      {{- if or $pool.config $pool.marsConfig $cache.enabled }}
+      {{- if or $pool.config $pool.marsConfig $cache.enabled $pool.extraVolumes }}
       volumes:
         {{- if $pool.config }}
         - name: config
@@ -185,6 +188,9 @@ spec:
           emptyDir:
             sizeLimit: {{ $cache.sizeLimit | quote }}
           {{- end }}
+        {{- end }}
+        {{- with $pool.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
         {{- end }}
       {{- end }}
 {{- end }}{{/* if $poolEnabled */}}

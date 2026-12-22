@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add per-pool `extraVolumes` and `extraVolumeMounts`, added to the worker pod's volumes and the worker container's mounts, e.g. to read a local FDB from a PVC. Pools that do not set them render unchanged.
+
 ## 2.1.22
 
 - Bump `bobs-chart` dependency from 0.1.13 to 0.1.14, which adds optional `bobs.nodeSelector`, `bobs.tolerations`, `bobs.topologySpreadConstraints` and `bobs.priorityClassName` for the BOBS StatefulSet. Unset, they render nothing, so existing releases are unchanged.

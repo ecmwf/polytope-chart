@@ -73,6 +73,17 @@ for field in nodeSelector: tolerations: affinity: topologySpreadConstraints: pri
 	assert_not_contains "$unscheduled" "$field"
 done
 
+# Extra volumes and mounts are added to a pool, also one without other volumes.
+extra_volumes="$TMP_DIR/extra-volumes.yaml"
+helm template test "$CHART_DIR" "${COMMON[@]}" -f "$FIXTURES/runtime.yaml" \
+	--show-only templates/worker-pool.yaml |
+	awk '/^---/ { if (doc ~ /worker-extra-volumes/) printf "%s", doc; doc = "" }
+		{ doc = doc $0 "\n" }
+		END { if (doc ~ /worker-extra-volumes/) printf "%s", doc }' >"$extra_volumes"
+assert_contains "$extra_volumes" 'claimName: example-fdb-root'
+assert_contains "$extra_volumes" 'mountPath: /data/fdb'
+[[ $(grep -c 'example-fdb-root' "$runtime") == 1 ]] || fail "extra volumes leaked into other pools"
+
 # Internal-poll permission is separate from frontend Service membership.
 frontend_deployment="$TMP_DIR/frontend-deployment.yaml"
 helm template test "$CHART_DIR" "${COMMON[@]}" -f "$FIXTURES/runtime.yaml" \

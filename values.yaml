@@ -172,6 +172,9 @@ feMemoryBudgetFraction: 0.5
 #     topologySpreadConstraints: []
 #     priorityClassName: ""
 #     dnsConfig: {}            # e.g. extra search domains
+#     extraVolumes: []         # optional; added to the pod's volumes, e.g. a
+#                              # PVC with a local FDB root
+#     extraVolumeMounts: []    # optional; added to the worker container
 #     feMemoryBudgetFraction: 0.5 # optional; overrides the global value for a
 #                              # pool with a `polytope:` config block
 #     config:
