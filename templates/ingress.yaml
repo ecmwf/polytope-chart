@@ -1,4 +1,4 @@
-{{- if and .Values.ingress.enabled .Values.ingress.domain }}
+{{- if and .Values.ingress.enabled (include "polytope-server.ingressDomain" .) }}
 {{- include "polytope-server.validateFrontendServiceExposure" . -}}
 {{- $host := include "polytope-server.ingressHost" . }}
 {{- $ingressBackendPortName := include "polytope-server.ingressBackendPortName" . }}
@@ -102,6 +102,53 @@ metadata:
     {{- include "polytope-server.labels" . | nindent 4 }}
   annotations:
     {{- toYaml $annotations | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "polytope-server.fullname" . }}-frontend
+                port:
+                  name: {{ $ingressBackendPortName }}
+  {{- if .Values.ingress.tls }}
+  tls:
+    {{- range .Values.ingress.tls }}
+    - secretName: {{ .secretName }}
+      hosts:
+        - {{ $host | quote }}
+    {{- end }}
+  {{- else if $hasCertManager }}
+  tls:
+    - secretName: {{ $host | replace "." "-" }}-tls
+      hosts:
+        - {{ $host | quote }}
+  {{- end }}
+{{- else if eq $controller "traefik" }}
+{{- /*
+Traefik: one plain Ingress. NGINX-only annotation keys are dropped; there is
+no broker stickiness (stickyHashBy and communityStickyHashBy are NGINX values).
+*/ -}}
+{{- $annotations := dict -}}
+{{- range $k, $v := $userAnnotations -}}
+  {{- if not (or (hasPrefix "nginx.org/" $k) (hasPrefix "nginx.ingress.kubernetes.io/" $k) (hasPrefix "dns.operators.ecmwf.int/" $k)) -}}
+    {{- $_ := set $annotations $k $v -}}
+  {{- end -}}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "polytope-server.fullname" . }}-ingress
+  labels:
+    {{- include "polytope-server.labels" . | nindent 4 }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   ingressClassName: {{ .Values.ingress.className }}
   rules:

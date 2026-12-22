@@ -104,6 +104,33 @@ helm template test "$CHART_DIR" "${COMMON[@]}" \
 assert_contains "$inc_ingress" 'nginx.org/lb-method: "hash $http_authorization$proxy_protocol_addr consistent"'
 assert_not_contains "$inc_ingress" '$polytope_frontend_hash_key'
 
+# Traefik renders one plain Ingress without NGINX annotations; the host comes
+# from global.ingress when its domain is set.
+traefik_ingress="$TMP_DIR/traefik-ingress.yaml"
+helm template test "$CHART_DIR" "${COMMON[@]}" --show-only templates/ingress.yaml \
+  --set global.ingress.controller=traefik \
+  --set global.ingress.hostPrefix=polytope --set global.ingress.domain=example.com \
+  --set ingress.enabled=true --set ingress.className=traefik \
+  --set ingress.domain=example.test \
+  --set 'ingress.annotations.nginx\.org/client-max-body-size=0' \
+  --set 'ingress.annotations.cert-manager\.io/cluster-issuer=letsencrypt' >"$traefik_ingress"
+[[ $(grep -c '^kind: Ingress' "$traefik_ingress") == 1 ]] || fail "expected one Traefik Ingress"
+assert_contains "$traefik_ingress" 'host: "polytope.example.com"'
+assert_contains "$traefik_ingress" 'cert-manager.io/cluster-issuer: letsencrypt'
+assert_contains "$traefik_ingress" 'secretName: polytope-example-com-tls'
+assert_not_contains "$traefik_ingress" 'nginx'
+assert_not_contains "$traefik_ingress" 'example.test'
+
+# global.ingress.domain alone is enough to render the Ingress.
+global_host="$TMP_DIR/global-host.yaml"
+helm template test "$CHART_DIR" "${COMMON[@]}" --show-only templates/ingress.yaml \
+  --set global.ingress.controller=nginx-community \
+  --set global.ingress.hostPrefix=polytope --set global.ingress.domain=example.com \
+  --set ingress.enabled=true >"$global_host"
+assert_contains "$global_host" 'host: "polytope.example.com"'
+expect_failure 'global.ingress.hostPrefix must be set with global.ingress.domain' \
+  --set global.ingress.domain=example.com --set ingress.enabled=true
+
 digest="$TMP_DIR/digest.yaml"
 helm template test "$CHART_DIR" "${COMMON[@]}" -f "$FIXTURES/runtime.yaml" \
 	--set-string frontend.image.digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \

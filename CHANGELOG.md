@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add `traefik` to `global.ingress.controller`: a single plain frontend Ingress, with NGINX annotation keys dropped and no broker stickiness.
+- Add `global.ingress.hostPrefix` and `global.ingress.domain`. When the domain is set, they replace `ingress.hostPrefix` and `ingress.domain`; the BOBS subchart reads the same keys, so the frontend and the downloads share one host without repeating it in `bobs.config`. BOBS needs a bobs-chart release with ecmwf/bobs#37 for both. Unset, existing releases render unchanged.
+
 ## 2.1.22
 
 - Bump `bobs-chart` dependency from 0.1.13 to 0.1.14, which adds optional `bobs.nodeSelector`, `bobs.tolerations`, `bobs.topologySpreadConstraints` and `bobs.priorityClassName` for the BOBS StatefulSet. Unset, they render nothing, so existing releases are unchanged.

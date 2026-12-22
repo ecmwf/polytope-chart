@@ -118,7 +118,7 @@ data:
       {{- if .Values.mcp.allowedHosts }}
       allowed_hosts:
         {{- toYaml .Values.mcp.allowedHosts | nindent 8 }}
-      {{- else if and .Values.ingress.enabled .Values.ingress.domain }}
+      {{- else if and .Values.ingress.enabled (include "polytope-server.ingressDomain" .) }}
       allowed_hosts:
         - {{ include "polytope-server.ingressHost" . | quote }}
       {{- end }}
