@@ -4,9 +4,9 @@ dependencies:
   version: 2.12.4
 - name: bobs-chart
   repository: oci://eccr.ecmwf.int/bobs
-  version: 0.1.13
+  version: 0.1.14
 - name: auth-o-tron-chart
   repository: oci://eccr.ecmwf.int/auth-o-tron
   version: 0.3.5
-digest: sha256:2633d9914ebe876039b792215258b3b27e5bec446e23d18c8c05d9699a02874d
-generated: "2026-10-30T19:53:58.722885Z"
+digest: sha256:6128a74509ea285d906da288a39f4fc10e609c93c84e5c991d5d750745f5bbec
+generated: "2026-12-22T10:32:27.288138Z"
