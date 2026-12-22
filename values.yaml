@@ -254,6 +254,11 @@ bobs:
 # change it. Providers/JWT config are supplied per-deployment.
 auth-o-tron:
   enabled: true
+  # Repeats the subchart's default. When this chart is itself a dependency,
+  # Helm evaluates the condition of auth-o-tron's MongoDB dependency before the
+  # subchart's defaults apply, and would deploy MongoDB.
+  mongodb:
+    enabled: false
 
 # ── Ingress ───────────────────────────────────────────────────────────────────
 # Host is constructed as {{ hostPrefix }}.{{ domain }}.

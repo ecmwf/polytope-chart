@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Set `auth-o-tron.mongodb.enabled: false` in the chart's values. A chart that depends on this one no longer deploys auth-o-tron's MongoDB: Helm evaluated its condition before the auth-o-tron defaults applied. Standalone releases render unchanged.
+
 ## 2.1.22
 
 - Bump `bobs-chart` dependency from 0.1.13 to 0.1.14, which adds optional `bobs.nodeSelector`, `bobs.tolerations`, `bobs.topologySpreadConstraints` and `bobs.priorityClassName` for the BOBS StatefulSet. Unset, they render nothing, so existing releases are unchanged.
