@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.22
+
+- Bump `bobs-chart` dependency from 0.1.13 to 0.1.14, which adds optional `bobs.nodeSelector`, `bobs.tolerations`, `bobs.topologySpreadConstraints` and `bobs.priorityClassName` for the BOBS StatefulSet. Unset, they render nothing, so existing releases are unchanged.
+
 ## 2.1.21
 
 - Feature-extraction worker pools (a `polytope:` block in `config`) with `resources.limits.memory` get `polytope.limits.memory_budget_bytes = floor(limit x feMemoryBudgetFraction)` (new value, default 0.5) in their worker config unless it is set there; the budget is part of the pod config checksum. A pool can override the fraction with its own `workerPools.<name>.feMemoryBudgetFraction`. Fractions outside (0, 1] fail rendering whether or not a pool uses them. Other pools render unchanged.
