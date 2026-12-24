@@ -80,3 +80,17 @@ workerPools:
     dnsConfig:
       searches:
         - example.test
+  extra-volumes:
+    image:
+      repository: example/worker
+      tag: "1.2.3"
+    pool: worker_pool
+    extraVolumes:
+      - name: fdb-root
+        persistentVolumeClaim:
+          claimName: example-fdb-root
+          readOnly: true
+    extraVolumeMounts:
+      - name: fdb-root
+        mountPath: /data/fdb
+        readOnly: true

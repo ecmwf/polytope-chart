@@ -31,6 +31,13 @@ assert_not_contains() {
 	fi
 }
 
+assert_count() {
+	local file=$1 needle=$2 expected=$3
+	local actual
+	actual=$(grep -Fc -- "$needle" "$file" || true)
+	[[ $actual == "$expected" ]] || fail "expected $expected of '$needle' in $file, found $actual"
+}
+
 expect_failure() {
 	local expected=$1
 	shift
@@ -72,6 +79,11 @@ assert_not_contains "$unscheduled" 'name: test-worker-scheduled'
 for field in nodeSelector: tolerations: affinity: topologySpreadConstraints: priorityClassName: dnsConfig:; do
 	assert_not_contains "$unscheduled" "$field"
 done
+
+# Extra volumes and mounts are added to the pool that sets them (also one
+# without other volumes), and to no other pool.
+assert_count "$runtime" 'claimName: example-fdb-root' 1
+assert_count "$runtime" 'mountPath: /data/fdb' 1
 
 # Internal-poll permission is separate from frontend Service membership.
 frontend_deployment="$TMP_DIR/frontend-deployment.yaml"
