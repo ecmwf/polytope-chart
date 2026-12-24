@@ -112,15 +112,16 @@ imagePullSecrets:
 {{- end -}}
 {{- end }}
 
+{{/* Domain of the ingress host; the Ingress renders only when it is set. */}}
+{{- define "polytope-server.ingressDomain" -}}
+{{- (((.Values.global).ingress).domain) | default .Values.ingress.domain -}}
+{{- end }}
+
 {{/*
 Ingress host. global.ingress.hostPrefix and global.ingress.domain, when the
 domain is set, so that the BOBS subchart, which reads the same keys, is served
 on the same host; else ingress.hostPrefix and ingress.domain.
 */}}
-{{- define "polytope-server.ingressDomain" -}}
-{{- (((.Values.global).ingress).domain) | default .Values.ingress.domain -}}
-{{- end }}
-
 {{- define "polytope-server.ingressHost" -}}
 {{- $global := ((.Values.global).ingress) | default dict -}}
 {{- if $global.domain -}}
