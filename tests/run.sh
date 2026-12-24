@@ -31,6 +31,13 @@ assert_not_contains() {
 	fi
 }
 
+assert_count() {
+	local file=$1 needle=$2 expected=$3
+	local actual
+	actual=$(grep -Fc -- "$needle" "$file" || true)
+	[[ $actual == "$expected" ]] || fail "expected $expected of '$needle' in $file, found $actual"
+}
+
 expect_failure() {
 	local expected=$1
 	shift
@@ -73,16 +80,10 @@ for field in nodeSelector: tolerations: affinity: topologySpreadConstraints: pri
 	assert_not_contains "$unscheduled" "$field"
 done
 
-# Extra volumes and mounts are added to a pool, also one without other volumes.
-extra_volumes="$TMP_DIR/extra-volumes.yaml"
-helm template test "$CHART_DIR" "${COMMON[@]}" -f "$FIXTURES/runtime.yaml" \
-	--show-only templates/worker-pool.yaml |
-	awk '/^---/ { if (doc ~ /worker-extra-volumes/) printf "%s", doc; doc = "" }
-		{ doc = doc $0 "\n" }
-		END { if (doc ~ /worker-extra-volumes/) printf "%s", doc }' >"$extra_volumes"
-assert_contains "$extra_volumes" 'claimName: example-fdb-root'
-assert_contains "$extra_volumes" 'mountPath: /data/fdb'
-[[ $(grep -c 'example-fdb-root' "$runtime") == 1 ]] || fail "extra volumes leaked into other pools"
+# Extra volumes and mounts are added to the pool that sets them (also one
+# without other volumes), and to no other pool.
+assert_count "$runtime" 'claimName: example-fdb-root' 1
+assert_count "$runtime" 'mountPath: /data/fdb' 1
 
 # Internal-poll permission is separate from frontend Service membership.
 frontend_deployment="$TMP_DIR/frontend-deployment.yaml"
