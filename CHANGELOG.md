@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `traefik` to `global.ingress.controller`: a single plain frontend Ingress, with NGINX annotation keys dropped and no broker stickiness.
+
 ## 2.1.22
 
 - Bump `bobs-chart` dependency from 0.1.13 to 0.1.14, which adds optional `bobs.nodeSelector`, `bobs.tolerations`, `bobs.topologySpreadConstraints` and `bobs.priorityClassName` for the BOBS StatefulSet. Unset, they render nothing, so existing releases are unchanged.

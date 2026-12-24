@@ -10,7 +10,7 @@ is not one of the supported options.
 */}}
 {{- define "polytope-server.ingressController" -}}
 {{- $c := (((.Values.global).ingress).controller) | default "nginx-inc" -}}
-{{- $supported := list "nginx-inc" "nginx-community" -}}
+{{- $supported := list "nginx-inc" "nginx-community" "traefik" -}}
 {{- if not (has $c $supported) -}}
 {{- fail (printf "global.ingress.controller=%q is not supported. Supported values: %v" $c $supported) -}}
 {{- end -}}

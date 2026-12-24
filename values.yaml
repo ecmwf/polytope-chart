@@ -26,6 +26,12 @@ global:
   #                     `rewrite-target` for `/<routeName>-N/<uuid>` ->
   #                     `/api/v1/read/<uuid>`. Used by DestinE clusters
   #                     (leo, lumi, mn5).
+  #   traefik         — Traefik. Renders a single plain frontend Ingress
+  #                     (NGINX annotation keys dropped, no broker
+  #                     stickiness). The BOBS subchart's Traefik ingress
+  #                     needs a bobs-chart release that supports it, and
+  #                     Traefik 2.10 or later with the Kubernetes CRD
+  #                     provider enabled (traefik.io/v1alpha1 Middleware).
   #
   # IngressClass tip: on clusters with multiple ingress controllers installed,
   # the bare `nginx` className can be ambiguous. Override `ingress.className`
