@@ -31,11 +31,6 @@ global:
   #                     stickiness). The BOBS subchart's Traefik ingress
   #                     needs a bobs-chart release that supports it.
   #
-  # Host shared with BOBS: when `domain` is set below, `hostPrefix` and
-  # `domain` replace `ingress.hostPrefix` and `ingress.domain`, and the BOBS
-  # subchart reads the same keys, so frontend and downloads share one host
-  # without repeating it in `bobs.config`. Needs the same bobs-chart release.
-  #
   # IngressClass tip: on clusters with multiple ingress controllers installed,
   # the bare `nginx` className can be ambiguous. Override `ingress.className`
   # (parent) and `bobs.ingress.className` (subchart) per location to the
@@ -43,8 +38,6 @@ global:
   # `nginx`, `nginx-inc`, or `nginx-external`.
   ingress:
     controller: nginx-inc
-    # hostPrefix: polytope
-    # domain: example.com
 
 # Additional pull secrets for the parent chart only (merged with global).
 imagePullSecrets: []

@@ -3,7 +3,6 @@
 ## Unreleased
 
 - Add `traefik` to `global.ingress.controller`: a single plain frontend Ingress, with NGINX annotation keys dropped and no broker stickiness.
-- Add `global.ingress.hostPrefix` and `global.ingress.domain`. When the domain is set, they replace `ingress.hostPrefix` and `ingress.domain`, so the frontend can share its host with the BOBS subchart. Unset, existing releases render unchanged.
 
 ## 2.1.22
 

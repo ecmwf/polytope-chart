@@ -1,4 +1,4 @@
-{{- if and .Values.ingress.enabled (include "polytope-server.ingressDomain" .) }}
+{{- if and .Values.ingress.enabled .Values.ingress.domain }}
 {{- include "polytope-server.validateFrontendServiceExposure" . -}}
 {{- $host := include "polytope-server.ingressHost" . }}
 {{- $ingressBackendPortName := include "polytope-server.ingressBackendPortName" . }}
